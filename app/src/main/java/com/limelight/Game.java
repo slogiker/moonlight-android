@@ -133,6 +133,38 @@ public class Game extends Activity implements SurfaceHolder.Callback,
     private InputCaptureProvider inputCaptureProvider;
     private int modifierFlags = 0;
     private boolean grabbedInput = true;
+    private boolean shortcutTerminated;
+    private boolean shortcutResumed;
+    private boolean shortcutFocused;
+
+    private void updateShortcutCapture() {
+        boolean enabled = android.preference.PreferenceManager.getDefaultSharedPreferences(this)
+                .getBoolean("checkbox_accessibility_shortcut_capture", false);
+        boolean nativeCapture = android.preference.PreferenceManager.getDefaultSharedPreferences(this)
+                .getBoolean("checkbox_native_shortcut_capture", true);
+        if (enabled && nativeCapture && connected && !shortcutTerminated && grabbedInput && shortcutResumed && shortcutFocused) {
+            ShortcutAccessibilityService.setActiveGame(this);
+        } else {
+            ShortcutAccessibilityService.clearGame(this);
+        }
+    }
+
+    void releaseAccessibilityKey(int deviceId, int keyCode) {
+        short translated = keyboardTranslator.translate(keyCode, deviceId);
+        if (translated != 0 && conn != null) {
+            conn.sendKeyboardInput(translated, KeyboardPacket.KEY_UP, (byte) 0,
+                    keyboardTranslator.hasNormalizedMapping(keyCode, deviceId) ? 0 : MoonBridge.SS_KBE_FLAG_NON_NORMALIZED);
+        }
+        modifierFlags = 0;
+        specialKeyCode = KeyEvent.KEYCODE_UNKNOWN;
+        waitingForAllModifiersUp = false;
+    }
+
+    boolean canForwardAccessibilityKey(KeyEvent event) {
+        return keyboardTranslator != null &&
+                keyboardTranslator.translate(event.getKeyCode(), event.getDeviceId()) != 0;
+    }
+
     private boolean cursorVisible = false;
     private boolean waitingForAllModifiersUp = false;
     private int specialKeyCode = KeyEvent.KEYCODE_UNKNOWN;
@@ -741,6 +773,8 @@ public class Game extends Activity implements SurfaceHolder.Callback,
     @Override
     public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
+        shortcutFocused = hasFocus;
+        updateShortcutCapture();
 
         // We can't guarantee the state of modifiers keys which may have
         // lifted while focus was not on us. Clear the modifier state.
@@ -1034,6 +1068,7 @@ public class Game extends Activity implements SurfaceHolder.Callback,
 
     @Override
     protected void onDestroy() {
+        ShortcutAccessibilityService.clearGame(this);
         super.onDestroy();
 
         if (controllerHandler != null) {
@@ -1061,7 +1096,16 @@ public class Game extends Activity implements SurfaceHolder.Callback,
     }
 
     @Override
+    protected void onResume() {
+        super.onResume();
+        shortcutResumed = true;
+        updateShortcutCapture();
+    }
+
+    @Override
     protected void onPause() {
+        shortcutResumed = false;
+        updateShortcutCapture();
         if (isFinishing()) {
             // Stop any further input device notifications before we lose focus (and pointer capture)
             if (controllerHandler != null) {
@@ -1148,6 +1192,7 @@ public class Game extends Activity implements SurfaceHolder.Callback,
     }
 
     private void setInputGrabState(boolean grab) {
+        if (!grab) ShortcutAccessibilityService.clearGame(this);
         // Grab/ungrab the mouse cursor
         if (grab) {
             inputCaptureProvider.enableCapture();
@@ -1163,9 +1208,11 @@ public class Game extends Activity implements SurfaceHolder.Callback,
         }
 
         // Grab/ungrab system keyboard shortcuts
-        setMetaKeyCaptureState(grab);
+        setMetaKeyCaptureState(grab && android.preference.PreferenceManager
+                .getDefaultSharedPreferences(this).getBoolean("checkbox_native_shortcut_capture", true));
 
         grabbedInput = grab;
+        updateShortcutCapture();
     }
 
     private final Runnable toggleGrab = new Runnable() {
@@ -1238,6 +1285,7 @@ public class Game extends Activity implements SurfaceHolder.Callback,
                         if (!grabbedInput) {
                             inputCaptureProvider.enableCapture();
                             grabbedInput = true;
+                            updateShortcutCapture();
                         }
                         cursorVisible = !cursorVisible;
                         if (cursorVisible) {
@@ -2226,6 +2274,7 @@ public class Game extends Activity implements SurfaceHolder.Callback,
     }
 
     private void stopConnection() {
+        ShortcutAccessibilityService.clearGame(this);
         if (connecting || connected) {
             connecting = connected = false;
             updatePipAutoEnter();
@@ -2290,6 +2339,10 @@ public class Game extends Activity implements SurfaceHolder.Callback,
 
     @Override
     public void connectionTerminated(final int errorCode) {
+        runOnUiThread(() -> {
+            shortcutTerminated = true;
+            ShortcutAccessibilityService.clearGame(Game.this);
+        });
         // Perform a connection test if the failure could be due to a blocked port
         // This does network I/O, so don't do it on the main thread.
         final int portFlags = MoonBridge.getPortFlagsFromTerminationErrorCode(errorCode);
@@ -2411,8 +2464,10 @@ public class Game extends Activity implements SurfaceHolder.Callback,
                     spinner = null;
                 }
 
+                shortcutTerminated = false;
                 connected = true;
                 connecting = false;
+                updateShortcutCapture();
                 updatePipAutoEnter();
 
                 // Hide the mouse cursor now after a short delay.

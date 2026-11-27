@@ -130,6 +130,17 @@
     <PreferenceCategory android:title="@string/category_input_settings"
         android:key="category_input_settings">
         <CheckBoxPreference
+            android:key="checkbox_native_shortcut_capture"
+            android:title="@string/native_shortcut_capture_title"
+            android:summary="@string/native_shortcut_capture_summary"
+            android:defaultValue="true" />
+        <CheckBoxPreference
+            android:key="checkbox_accessibility_shortcut_capture"
+            android:dependency="checkbox_native_shortcut_capture"
+            android:title="@string/shortcut_accessibility_title"
+            android:summary="@string/shortcut_accessibility_summary"
+            android:defaultValue="false" />
+        <CheckBoxPreference
             android:key="checkbox_touchscreen_trackpad"
             android:title="@string/title_checkbox_touchscreen_trackpad"
             android:summary="@string/summary_checkbox_touchscreen_trackpad"

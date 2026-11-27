@@ -303,4 +303,9 @@
     <string name="analogscroll_none">None (both sticks move the mouse)</string>
     <string name="analogscroll_right">Right analog stick</string>
     <string name="analogscroll_left">Left analog stick</string>
+    <string name="native_shortcut_capture_title">Capture system keyboard shortcuts</string>
+    <string name="native_shortcut_capture_summary">Use native keyboard capture when available while input is grabbed</string>
+    <string name="shortcut_accessibility_title">Accessibility keyboard shortcut fallback</string>
+    <string name="shortcut_accessibility_summary">Forward physical keyboard shortcuts during a focused stream. Also enable Moonlight in Android Accessibility settings. Availability varies by device. Ctrl+Alt+Shift+Z releases input.</string>
+    <string name="shortcut_accessibility_description">Forwards physical keyboard input to the focused streaming session when enabled in Moonlight settings.</string>
 </resources>
