@@ -22,7 +22,9 @@ jobs:
           distribution: temurin
           java-version: '25'
       - name: Install pinned Android SDK and NDK
-        run: sdkmanager 'platforms;android-37.0' 'build-tools;37.0.0' 'ndk;29.0.14206865'
+        run: |
+          sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          "$sdkmanager" 'platforms;android-37.0' 'build-tools;37.0.0' 'ndk;29.0.14206865'
       - name: Test physical keyboard event tracking
         run: |
           classes=$(mktemp -d)
